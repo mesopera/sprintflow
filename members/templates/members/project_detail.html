@@ -1,0 +1,425 @@
+{% extends "members/base.html" %}
+{% block title %}{{ project.name }} — SprintFlow{% endblock %}
+{% block page_title %}{{ project.name }}{% endblock %}
+
+{% block topbar_actions %}
+<span class="badge badge-{{ project.status }}">{{ project.get_status_display }}</span>
+{% endblock %}
+
+{% block content %}
+<style>
+  .project-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .project-desc {
+    font-size: 13.5px;
+    color: var(--text-dim);
+    max-width: 600px;
+    line-height: 1.6;
+  }
+
+  .project-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .meta-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .sprint-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .sprint-tab {
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    background: var(--bg2);
+  }
+  .sprint-tab:hover { border-color: var(--accent); color: var(--accent2); }
+  .sprint-tab.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  /* KANBAN */
+  .kanban-board {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  @media (max-width: 1400px) {
+    .kanban-board { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 900px) {
+    .kanban-board { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .kanban-col {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .kanban-col-header {
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .col-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .col-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+  }
+
+  .col-count {
+    font-size: 11px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1px 7px;
+    color: var(--text-muted);
+    font-weight: 500;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .kanban-cards {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 100px;
+  }
+
+  .kanban-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-decoration: none;
+    display: block;
+  }
+
+  .kanban-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+
+  .kanban-card-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+
+  .kanban-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .kanban-assignee {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: white;
+  }
+
+  .kanban-empty {
+    text-align: center;
+    padding: 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  /* TEAM */
+  .team-section {
+    margin-top: 32px;
+  }
+
+  .member-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .member-row:last-child { border-bottom: none; }
+  .member-name { font-size: 13.5px; font-weight: 500; }
+  .member-role { font-size: 11.5px; color: var(--text-muted); }
+</style>
+
+<!-- Project Header -->
+<div class="project-header">
+  <div style="flex:1;">
+    {% if project.description %}
+    <div class="project-desc">{{ project.description }}</div>
+    {% endif %}
+    <div class="project-meta-row">
+      <div class="meta-chip">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+        </svg>
+        {{ team_members.count }} member{{ team_members.count|pluralize }}
+      </div>
+      <div class="meta-chip">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+        </svg>
+        {{ project.tasks.count }} total tasks
+      </div>
+      <div class="meta-chip">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        {{ project.completion_percent }}% complete
+      </div>
+    </div>
+    <div style="margin-top:12px;max-width:300px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:5px;">
+        <span>Overall Progress</span>
+        <span>{{ project.completion_percent }}%</span>
+      </div>
+      <div class="progress-bar" style="height:6px;">
+        <div class="progress-fill" style="width:{{ project.completion_percent }}%;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sprint Tabs -->
+{% if sprints %}
+<div class="sprint-tabs">
+  <a href="?sprint=" class="sprint-tab {% if not current_sprint %}active{% endif %}">Backlog</a>
+  {% for sprint in sprints %}
+  <a href="?sprint={{ sprint.id }}" class="sprint-tab {% if current_sprint and current_sprint.id == sprint.id %}active{% endif %}">
+    {{ sprint.name }}
+    <span class="badge badge-{{ sprint.status }}" style="margin-left:5px;font-size:10px;padding:1px 5px;">{{ sprint.get_status_display }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Sprint Info -->
+{% if current_sprint %}
+<div class="card" style="margin-bottom:20px;padding:16px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+  <div>
+    <div style="font-family:'Syne',sans-serif;font-weight:600;font-size:14px;margin-bottom:3px;">{{ current_sprint.name }}</div>
+    {% if current_sprint.goal %}
+    <div style="font-size:13px;color:var(--text-dim);">{{ current_sprint.goal }}</div>
+    {% endif %}
+  </div>
+  <div style="font-size:12px;color:var(--text-muted);">
+    {{ current_sprint.start_date|date:"M d" }} – {{ current_sprint.end_date|date:"M d, Y" }}
+  </div>
+  <div style="flex:1;min-width:150px;">
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px;">
+      <span>Sprint Progress</span><span>{{ current_sprint.completion_percent }}%</span>
+    </div>
+    <div class="progress-bar" style="height:5px;">
+      <div class="progress-fill green" style="width:{{ current_sprint.completion_percent }}%;"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Kanban Board -->
+<div class="kanban-board">
+
+  <!-- Backlog -->
+  <div class="kanban-col">
+    <div class="kanban-col-header">
+      <div class="col-title"><div class="col-dot" style="background:var(--text-muted);"></div> Backlog</div>
+      <span class="col-count">{{ kanban.backlog.count }}</span>
+    </div>
+    <div class="kanban-cards">
+      {% for task in kanban.backlog %}
+      <a href="{% url 'task_detail' task.id %}" class="kanban-card">
+        <div class="kanban-card-title">{{ task.title }}</div>
+        <div class="kanban-card-footer">
+          <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+          {% if task.assignee %}
+          <div class="kanban-assignee" style="background:{{ task.assignee.profile.avatar_color|default:'#6366f1' }};">
+            {{ task.assignee.username|slice:":1"|upper }}
+          </div>
+          {% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="kanban-empty">Empty</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- To Do -->
+  <div class="kanban-col">
+    <div class="kanban-col-header">
+      <div class="col-title"><div class="col-dot" style="background:var(--accent2);"></div> To Do</div>
+      <span class="col-count">{{ kanban.todo.count }}</span>
+    </div>
+    <div class="kanban-cards">
+      {% for task in kanban.todo %}
+      <a href="{% url 'task_detail' task.id %}" class="kanban-card">
+        <div class="kanban-card-title">{{ task.title }}</div>
+        <div class="kanban-card-footer">
+          <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+          {% if task.assignee %}
+          <div class="kanban-assignee" style="background:{{ task.assignee.profile.avatar_color|default:'#6366f1' }};">
+            {{ task.assignee.username|slice:":1"|upper }}
+          </div>
+          {% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="kanban-empty">Empty</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- In Progress -->
+  <div class="kanban-col" style="border-color:rgba(96,165,250,0.2);">
+    <div class="kanban-col-header" style="border-color:rgba(96,165,250,0.15);">
+      <div class="col-title"><div class="col-dot" style="background:var(--blue);box-shadow:0 0 6px rgba(96,165,250,0.5);"></div> In Progress</div>
+      <span class="col-count">{{ kanban.in_progress.count }}</span>
+    </div>
+    <div class="kanban-cards">
+      {% for task in kanban.in_progress %}
+      <a href="{% url 'task_detail' task.id %}" class="kanban-card" style="border-color:rgba(96,165,250,0.15);">
+        <div class="kanban-card-title">{{ task.title }}</div>
+        <div class="kanban-card-footer">
+          <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+          {% if task.assignee %}
+          <div class="kanban-assignee" style="background:{{ task.assignee.profile.avatar_color|default:'#6366f1' }};">
+            {{ task.assignee.username|slice:":1"|upper }}
+          </div>
+          {% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="kanban-empty">Empty</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Review -->
+  <div class="kanban-col">
+    <div class="kanban-col-header">
+      <div class="col-title"><div class="col-dot" style="background:var(--yellow);"></div> In Review</div>
+      <span class="col-count">{{ kanban.review.count }}</span>
+    </div>
+    <div class="kanban-cards">
+      {% for task in kanban.review %}
+      <a href="{% url 'task_detail' task.id %}" class="kanban-card">
+        <div class="kanban-card-title">{{ task.title }}</div>
+        <div class="kanban-card-footer">
+          <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+          {% if task.assignee %}
+          <div class="kanban-assignee" style="background:{{ task.assignee.profile.avatar_color|default:'#6366f1' }};">
+            {{ task.assignee.username|slice:":1"|upper }}
+          </div>
+          {% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="kanban-empty">Empty</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Done -->
+  <div class="kanban-col" style="border-color:rgba(52,211,153,0.15);">
+    <div class="kanban-col-header" style="border-color:rgba(52,211,153,0.1);">
+      <div class="col-title"><div class="col-dot" style="background:var(--green);"></div> Done</div>
+      <span class="col-count">{{ kanban.done.count }}</span>
+    </div>
+    <div class="kanban-cards">
+      {% for task in kanban.done %}
+      <a href="{% url 'task_detail' task.id %}" class="kanban-card" style="opacity:0.7;">
+        <div class="kanban-card-title" style="text-decoration:line-through;color:var(--text-dim);">{{ task.title }}</div>
+        <div class="kanban-card-footer">
+          <span class="badge badge-done">Done</span>
+          {% if task.assignee %}
+          <div class="kanban-assignee" style="background:{{ task.assignee.profile.avatar_color|default:'#6366f1' }};">
+            {{ task.assignee.username|slice:":1"|upper }}
+          </div>
+          {% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="kanban-empty">Empty</div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Team Section -->
+<div class="team-section">
+  <div class="section-heading">
+    Team
+    <span style="font-size:12px;font-weight:400;color:var(--text-muted);font-family:'DM Sans',sans-serif;">{{ team_members.count }} member{{ team_members.count|pluralize }}</span>
+  </div>
+  <div class="card" style="padding:0 20px;">
+    {% for member in team_members %}
+    <div class="member-row">
+      <div class="user-avatar" style="background:{{ member.profile.avatar_color|default:'#6366f1' }};width:36px;height:36px;font-size:13px;">
+        {{ member.username|slice:":1"|upper }}
+      </div>
+      <div style="flex:1;">
+        <div class="member-name">{{ member.get_full_name|default:member.username }}</div>
+        <div class="member-role">{{ member.profile.job_title|default:"Team Member" }}</div>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);">
+        {{ member.assigned_tasks.all|length }} tasks
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

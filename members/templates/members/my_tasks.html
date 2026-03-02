@@ -1,0 +1,212 @@
+{% extends "members/base.html" %}
+{% block title %}My Tasks — SprintFlow{% endblock %}
+{% block page_title %}My Tasks{% endblock %}
+
+{% block topbar_actions %}
+<span style="font-size:12px;color:var(--text-muted);">{{ tasks.count }} task{{ tasks.count|pluralize }}</span>
+{% endblock %}
+
+{% block content %}
+<style>
+  .filters-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .filter-select {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .filter-select:focus { border-color: var(--accent); }
+
+  .filter-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .filter-sep { flex: 1; }
+
+  .task-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .task-table th {
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .task-table td {
+    padding: 12px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  .task-table tr:last-child td { border-bottom: none; }
+
+  .task-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .task-name-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .task-type-icon {
+    width: 18px; height: 18px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .type-feature  { background: rgba(96,165,250,0.15); }
+  .type-bug      { background: rgba(248,113,113,0.15); }
+  .type-task     { background: rgba(148,163,184,0.1); }
+  .type-improvement { background: rgba(167,139,250,0.15); }
+  .type-docs     { background: rgba(52,211,153,0.1); }
+
+  .pts-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  .status-group-header {
+    background: var(--bg3);
+    padding: 8px 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .status-count {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+</style>
+
+<!-- Filters -->
+<div class="filters-bar">
+  <form method="get" action="{% url 'my_tasks' %}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span class="filter-label">Filter:</span>
+
+    <select name="status" class="filter-select" onchange="this.form.submit()">
+      <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Statuses</option>
+      <option value="backlog" {% if status_filter == 'backlog' %}selected{% endif %}>Backlog</option>
+      <option value="todo" {% if status_filter == 'todo' %}selected{% endif %}>To Do</option>
+      <option value="in_progress" {% if status_filter == 'in_progress' %}selected{% endif %}>In Progress</option>
+      <option value="review" {% if status_filter == 'review' %}selected{% endif %}>In Review</option>
+      <option value="done" {% if status_filter == 'done' %}selected{% endif %}>Done</option>
+    </select>
+
+    <select name="priority" class="filter-select" onchange="this.form.submit()">
+      <option value="all" {% if priority_filter == 'all' %}selected{% endif %}>All Priorities</option>
+      <option value="critical" {% if priority_filter == 'critical' %}selected{% endif %}>Critical</option>
+      <option value="high" {% if priority_filter == 'high' %}selected{% endif %}>High</option>
+      <option value="medium" {% if priority_filter == 'medium' %}selected{% endif %}>Medium</option>
+      <option value="low" {% if priority_filter == 'low' %}selected{% endif %}>Low</option>
+    </select>
+
+    <select name="project" class="filter-select" onchange="this.form.submit()">
+      <option value="all" {% if project_filter == 'all' %}selected{% endif %}>All Projects</option>
+      {% for proj in user_projects %}
+      <option value="{{ proj.id }}" {% if project_filter == proj.id|stringformat:"s" %}selected{% endif %}>{{ proj.name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+
+  <div class="filter-sep"></div>
+</div>
+
+<!-- Tasks Table -->
+<div class="card" style="padding:0;overflow:hidden;">
+  {% if tasks %}
+  <table class="task-table">
+    <thead>
+      <tr>
+        <th style="width:40%;">Task</th>
+        <th>Project</th>
+        <th>Status</th>
+        <th>Priority</th>
+        <th>Due</th>
+        <th>Pts</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in tasks %}
+      <tr>
+        <td>
+          <div class="task-name-cell">
+            <div class="task-dot dot-{{ task.priority }}" style="margin-top:7px;width:7px;height:7px;border-radius:50%;flex-shrink:0;"></div>
+            <div>
+              <a href="{% url 'task_detail' task.id %}" style="color:var(--text);text-decoration:none;font-size:13.5px;font-weight:500;display:block;margin-bottom:2px;">
+                {{ task.title }}
+              </a>
+              {% if task.sprint %}
+              <span style="font-size:11px;color:var(--text-muted);">{{ task.sprint.name }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </td>
+        <td>
+          <a href="{% url 'project_detail' task.project.id %}" class="project-pill">{{ task.project.name }}</a>
+        </td>
+        <td><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span></td>
+        <td><span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span></td>
+        <td style="font-size:12.5px;{% if task.is_overdue %}color:var(--red);font-weight:600;{% else %}color:var(--text-muted);{% endif %}">
+          {% if task.due_date %}{{ task.due_date|date:"M d" }}{% else %}—{% endif %}
+        </td>
+        <td>
+          {% if task.story_points %}
+          <span class="pts-chip">{{ task.story_points }}</span>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state" style="padding:48px;">
+    <div class="empty-state-icon">📋</div>
+    <p>No tasks match your filters.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

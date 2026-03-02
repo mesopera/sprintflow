@@ -1,0 +1,316 @@
+{% extends "members/base.html" %}
+{% block title %}Dashboard — SprintFlow{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block topbar_actions %}
+<span style="font-size:12px;color:var(--text-muted);">{{ today|date:"D, M d" }}</span>
+{% endblock %}
+
+{% block content %}
+<style>
+  .welcome-bar {
+    background: linear-gradient(135deg, rgba(124,106,247,0.15) 0%, rgba(167,139,250,0.05) 100%);
+    border: 1px solid rgba(124,106,247,0.25);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .welcome-text h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .welcome-text p {
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto;
+    gap: 16px;
+  }
+
+  @media (max-width: 1200px) {
+    .dashboard-grid { grid-template-columns: 1fr 1fr; }
+    .col-span-2 { grid-column: span 2; }
+  }
+  @media (max-width: 800px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+    .col-span-2 { grid-column: span 1; }
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 1000px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .project-card-mini {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-decoration: none;
+    display: block;
+    transition: all 0.2s;
+  }
+  .project-card-mini:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .project-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .project-prog-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .activity-item {
+    display: flex;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: white;
+    flex-shrink: 0;
+  }
+  .activity-content { flex: 1; min-width: 0; }
+  .activity-text {
+    font-size: 12.5px;
+    color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .activity-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+</style>
+
+<!-- Welcome bar -->
+<div class="welcome-bar">
+  <div class="welcome-text">
+    <h2>Good {% now "G" as hour %}{% if hour < 12 %}morning{% elif hour < 18 %}afternoon{% else %}evening{% endif %}, {{ request.user.first_name|default:request.user.username }} 👋</h2>
+    <p>You have {{ urgent_tasks.count }} urgent task{{ urgent_tasks.count|pluralize }} and {{ in_progress_tasks.count }} in progress.</p>
+  </div>
+</div>
+
+<!-- Stats Row -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-glow" style="background: var(--accent);"></div>
+    <div class="stat-value">{{ active_projects_count }}</div>
+    <div class="stat-label">Active Projects</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-glow" style="background: var(--blue);"></div>
+    <div class="stat-value">{{ in_progress_tasks.count }}</div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-glow" style="background: var(--red);"></div>
+    <div class="stat-value">{{ urgent_tasks.count }}</div>
+    <div class="stat-label">Urgent Tasks</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-glow" style="background: var(--green);"></div>
+    <div class="stat-value">{{ done_tasks }}</div>
+    <div class="stat-label">Completed</div>
+  </div>
+</div>
+
+<!-- Main dashboard grid -->
+<div class="dashboard-grid">
+
+  <!-- Urgent Tasks -->
+  <div class="card col-span-2">
+    <div class="card-header">
+      <div>
+        <div class="card-title">🔥 Urgent Tasks</div>
+        <div class="card-subtitle">Critical & high priority items assigned to you</div>
+      </div>
+      <a href="{% url 'my_tasks' %}?priority=high" class="btn btn-ghost btn-sm">View All</a>
+    </div>
+
+    {% if urgent_tasks %}
+      {% for task in urgent_tasks %}
+      <div class="task-item">
+        <div class="task-dot dot-{{ task.priority }}"></div>
+        <div class="task-info">
+          <a href="{% url 'task_detail' task.id %}" class="task-title-link">{{ task.title }}</a>
+          <div class="task-meta">
+            <a href="{% url 'project_detail' task.project.id %}" class="project-pill">{{ task.project.name }}</a>
+            <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+            <span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>
+            {% if task.due_date %}<span {% if task.is_overdue %}class="overdue-tag"{% endif %}>due {{ task.due_date|date:"M d" }}</span>{% endif %}
+            {% if task.story_points %}<span>{{ task.story_points }}pts</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">✅</div>
+        <p>No urgent tasks. You're all caught up!</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- My Projects -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">My Projects</div>
+    </div>
+    {% if user_projects %}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% for project in user_projects %}
+        <a href="{% url 'project_detail' project.id %}" class="project-card-mini">
+          <div class="project-name">{{ project.name }}</div>
+          <div class="project-prog-label">
+            <span>Progress</span>
+            <span>{{ project.completion_percent }}%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:{{ project.completion_percent }}%;"></div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">📁</div>
+        <p>No active projects assigned.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Active Sprints -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">⚡ Active Sprints</div>
+    </div>
+    {% if active_sprints %}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% for sprint in active_sprints %}
+        <a href="{% url 'project_detail' sprint.project.id %}" class="sprint-card" style="text-decoration:none;">
+          <div class="sprint-name" style="color:var(--text);">{{ sprint.name }}</div>
+          <div class="sprint-dates">{{ sprint.project.name }} · {{ sprint.start_date|date:"M d" }} → {{ sprint.end_date|date:"M d" }}</div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:5px;">
+            <span>{{ sprint.tasks.count }} tasks</span>
+            <span>{{ sprint.completion_percent }}%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill green" style="width:{{ sprint.completion_percent }}%;"></div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">🏃</div>
+        <p>No active sprints right now.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- In Progress -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">⚙️ In Progress</div>
+      <a href="{% url 'my_tasks' %}?status=in_progress" class="btn btn-ghost btn-sm">All</a>
+    </div>
+    {% if in_progress_tasks %}
+      {% for task in in_progress_tasks %}
+      <div class="task-item">
+        <div class="task-dot" style="background:var(--blue);margin-top:6px;flex-shrink:0;width:8px;height:8px;border-radius:50%;"></div>
+        <div class="task-info">
+          <a href="{% url 'task_detail' task.id %}" class="task-title-link">{{ task.title }}</a>
+          <div class="task-meta">
+            <span>{{ task.project.name }}</span>
+            <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state" style="padding:16px;">
+        <p>No tasks in progress.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Overdue -->
+  {% if overdue_tasks %}
+  <div class="card" style="border-color:rgba(248,113,113,0.2);">
+    <div class="card-header">
+      <div class="card-title" style="color:var(--red);">⚠️ Overdue</div>
+    </div>
+    {% for task in overdue_tasks %}
+    <div class="task-item">
+      <div class="task-dot dot-{{ task.priority }}"></div>
+      <div class="task-info">
+        <a href="{% url 'task_detail' task.id %}" class="task-title-link">{{ task.title }}</a>
+        <div class="task-meta">
+          <span>{{ task.project.name }}</span>
+          <span class="overdue-tag">{{ task.due_date|date:"M d" }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Recent Activity -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Recent Activity</div>
+    </div>
+    {% if recent_tasks %}
+      {% for task in recent_tasks %}
+      <div class="activity-item">
+        {% if task.assignee %}
+        <div class="activity-avatar" style="background:{{ task.assignee.profile.avatar_color|default:'#6366f1' }};">
+          {{ task.assignee.username|slice:":1"|upper }}
+        </div>
+        {% else %}
+        <div class="activity-avatar" style="background:var(--bg3);color:var(--text-muted);">?</div>
+        {% endif %}
+        <div class="activity-content">
+          <div class="activity-text">{{ task.title }}</div>
+          <div class="activity-meta">
+            {{ task.project.name }} ·
+            <span class="badge badge-{{ task.status }}" style="font-size:10px;padding:1px 5px;">{{ task.get_status_display }}</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state" style="padding:16px;">
+        <p>No recent activity.</p>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
